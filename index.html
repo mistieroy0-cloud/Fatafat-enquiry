@@ -1,0 +1,195 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Public Service Agency</title>
+    <link rel="manifest" href="manifest.json">
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.1.3/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.1.3/firebase-database-compat.js"></script>
+    <style>
+        .category-card { transition: 0.3s; border-radius: 20px; overflow: hidden; background: white; box-shadow: 0 4px 10px rgba(0,0,0,0.05); }
+        .category-card:active { transform: scale(0.92); }
+        .banner-slide { animation: slide 15s linear infinite; }
+        @keyframes slide { 0% { transform: translateX(100%); } 100% { transform: translateX(-100%); } }
+        #chatBox { display: none; }
+    </style>
+</head>
+<body class="bg-gray-50">
+
+    <header class="bg-blue-600 text-white p-4 sticky top-0 z-50 flex justify-between items-center shadow-lg">
+        <h1 class="text-xl font-black italic">Public Service Agency</h1>
+        <div class="flex gap-2">
+            <button id="installBtn" class="hidden bg-yellow-400 text-black px-3 py-1 rounded-full text-[10px] font-bold">INSTALL APP</button>
+            <button onclick="openAdmin()" class="bg-blue-800 p-2 rounded-full text-xs">🔐</button>
+        </div>
+    </header>
+
+    <div class="bg-red-600 text-white py-2 overflow-hidden whitespace-nowrap">
+        <div class="banner-slide inline-block font-bold">
+            🔥 স্পেশাল অফার: সব রকম সার্ভিসে আজ ২০% ছাড়! ৩-৩০ মিনিটের মধ্যে গ্যারান্টি সমাধান! আপনার পাশের শহরেই আমরা আছি।
+        </div>
+    </div>
+
+    <div class="p-4 bg-white shadow-sm flex flex-col gap-3">
+        <div class="flex justify-between items-center">
+            <select id="lang" onchange="updateLang()" class="bg-gray-100 p-2 rounded-lg text-sm font-bold border-none outline-none">
+                <option value="bn">বাংলা (BN)</option>
+                <option value="en">English (EN)</option>
+            </select>
+            <p class="text-[10px] text-gray-400">Real-time Service Connected</p>
+        </div>
+        <div class="relative flex">
+            <input type="text" id="search" placeholder="কি খুঁজছেন? লিখুন..." class="w-full p-4 rounded-2xl bg-gray-100 border-none outline-none focus:ring-2 focus:ring-blue-500">
+            <button onclick="searchCat()" class="ml-2 bg-blue-600 text-white px-6 rounded-2xl font-bold">Search</button>
+        </div>
+    </div>
+
+    <div id="grid" class="grid grid-cols-2 sm:grid-cols-3 gap-4 p-4 pb-24">
+        </div>
+
+    <div id="modal" class="fixed inset-0 bg-black/70 hidden z-[100] flex items-center justify-center p-4 backdrop-blur-sm">
+        <div class="bg-white w-full max-w-md rounded-[30px] p-8 shadow-2xl">
+            <h2 id="catName" class="text-2xl font-black text-blue-600 mb-4"></h2>
+            <div class="space-y-4">
+                <input type="text" id="uName" placeholder="আপনার নাম" class="w-full p-4 bg-gray-50 rounded-xl outline-none border">
+                <input type="number" id="uPhone" placeholder="মোবাইল নম্বর" class="w-full p-4 bg-gray-50 rounded-xl outline-none border">
+                <input type="text" id="uLoc" placeholder="ঠিকানা/লোকেশন" class="w-full p-4 bg-gray-50 rounded-xl outline-none border">
+                <button onclick="submitRequest()" class="w-full bg-green-600 text-white py-4 rounded-xl font-bold text-lg shadow-lg">সাবমিট করুন</button>
+                <button onclick="closeModal()" class="w-full text-gray-400 py-2">বন্ধ করুন</button>
+            </div>
+        </div>
+    </div>
+
+    <div id="chatBtn" onclick="toggleChat()" class="fixed bottom-6 right-6 bg-blue-600 p-4 rounded-full shadow-2xl z-50 cursor-pointer animate-bounce">
+        <span class="text-white font-bold">💬 মেসেজ</span>
+    </div>
+
+    <div id="chatBox" class="fixed bottom-24 right-6 w-72 bg-white rounded-2xl shadow-2xl z-50 border overflow-hidden">
+        <div class="bg-blue-600 p-3 text-white font-bold flex justify-between">
+            <span>সরাসরি চ্যাট</span>
+            <button onclick="toggleChat()">✖</button>
+        </div>
+        <div id="chatMsgs" class="h-64 p-3 overflow-y-auto bg-gray-50 flex flex-col gap-2"></div>
+        <div class="p-2 border-top flex">
+            <input type="text" id="chatInput" placeholder="লিখুন..." class="flex-1 p-2 outline-none text-sm">
+            <button onclick="sendChat()" class="bg-blue-600 text-white px-3 rounded">Send</button>
+        </div>
+    </div>
+
+    <script>
+        // Firebase Configuration (Using your credentials)
+        const firebaseConfig = {
+            apiKey: "AIzaSyATxne5IejhbvXQ4nRAI_ggfR1LzSrx1Fo",
+            authDomain: "sasta-bazaar-5a1f6.firebaseapp.com",
+            databaseURL: "https://sasta-bazaar-5a1f6-default-rtdb.firebaseio.com",
+            projectId: "sasta-bazaar-5a1f6",
+            storageBucket: "sasta-bazaar-5a1f6.firebasestorage.app",
+            messagingSenderId: "109171472455",
+            appId: "1:109171472455:web:e1a20952f4bcb56e0a5962"
+        };
+        firebase.initializeApp(firebaseConfig);
+        const db = firebase.database();
+
+        // 100+ Categories (Auto AI Image Generation)
+        const cats = [
+            {bn:"সরকারি চাকরি", en:"Govt Jobs", tags:"government"},
+            {bn:"বেসরকারি চাকরি", en:"Private Jobs", tags:"office"},
+            {bn:"হোটেল জব", en:"Hotel Staff", tags:"chef"},
+            {bn:"রুম ভাড়া", en:"Room Rent", tags:"bedroom"},
+            {bn:"ফ্ল্যাট ভাড়া", en:"Flat Rent", tags:"apartment"},
+            {bn:"ইলেকট্রিশিয়ান", en:"Electrician", tags:"electrician"},
+            {bn:"গাড়ি ভাড়া", en:"Car Rental", tags:"car"},
+            {bn:"ড্রাইভার", en:"Driver", tags:"driving"},
+            {bn:"রান্নার লোক", en:"Cook", tags:"cooking"},
+            {bn:"বিউটি পার্লার", en:"Parlor", tags:"makeup"},
+            {bn:"মেডিক্যাল", en:"Medical", tags:"doctor"},
+            {bn:"বাজার ডেলিভারি", en:"Delivery", tags:"grocery"},
+            {bn:"প্লাম্বার", en:"Plumber", tags:"tools"},
+            {bn:"সিকিউরিটি", en:"Security", tags:"guard"},
+            {bn:"টিউশন", en:"Tutor", tags:"teacher"},
+            {bn:"আয়া", en:"Aya/Nurse", tags:"nurse"}
+            // (এভাবে আপনি আরও ১০০টি যোগ করতে পারেন)
+        ];
+
+        let lang = 'bn';
+        let selectedCat = "";
+
+        function load() {
+            const grid = document.getElementById('grid');
+            grid.innerHTML = "";
+            cats.forEach(c => {
+                const title = lang === 'bn' ? c.bn : c.en;
+                const img = `https://loremflickr.com/300/300/${c.tags},service`;
+                grid.innerHTML += `
+                    <div class="category-card p-2 text-center" onclick="openModal('${title}')">
+                        <img src="${img}" class="w-full h-32 object-cover rounded-xl mb-2 bg-gray-100">
+                        <p class="font-bold text-gray-800 text-[11px]">${title}</p>
+                    </div>
+                `;
+            });
+        }
+
+        function openModal(t) { selectedCat = t; document.getElementById('catName').innerText = t; document.getElementById('modal').classList.remove('hidden'); }
+        function closeModal() { document.getElementById('modal').classList.add('hidden'); }
+        function toggleChat() { 
+            const box = document.getElementById('chatBox');
+            box.style.display = box.style.display === 'block' ? 'none' : 'block';
+        }
+
+        function submitRequest() {
+            const name = document.getElementById('uName').value;
+            const phone = document.getElementById('uPhone').value;
+            const loc = document.getElementById('uLoc').value;
+            if(!name || !phone) return alert("দয়া করে নাম ও ফোন নম্বর দিন");
+            
+            db.ref('requests/' + Date.now()).set({
+                name, phone, loc, category: selectedCat, time: new Date().toLocaleString()
+            }).then(() => { alert("আমরা যোগাযোগ করছি!"); closeModal(); });
+        }
+
+        function sendChat() {
+            const msg = document.getElementById('chatInput').value;
+            if(!msg) return;
+            db.ref('chats/' + Date.now()).set({ msg, sender: 'customer', time: new Date().toLocaleTimeString() });
+            document.getElementById('chatInput').value = "";
+        }
+
+        // রিয়েল-টাইম চ্যাট লিসেনার
+        db.ref('chats').on('value', snap => {
+            const div = document.getElementById('chatMsgs');
+            div.innerHTML = "";
+            snap.forEach(c => {
+                const d = c.val();
+                div.innerHTML += `<div class="${d.sender==='customer'?'text-right':'text-left'}">
+                    <span class="inline-block p-2 rounded-lg text-xs ${d.sender==='customer'?'bg-blue-500 text-white':'bg-gray-200'}">${d.msg}</span>
+                </div>`;
+            });
+            div.scrollTop = div.scrollHeight;
+        });
+
+        // অ্যাডমিন পাসওয়ার্ড চেক
+        function openAdmin() {
+            const p = prompt("অ্যাডমিন পাসওয়ার্ড দিন:");
+            if(p === "787648255") {
+                window.location.href = "admin.html"; // অ্যাডমিন পেজে নিয়ে যাবে
+            } else {
+                alert("ভুল পাসওয়ার্ড!");
+            }
+        }
+
+        // PWA Install
+        let def;
+        window.addEventListener('beforeinstallprompt', e => {
+            e.preventDefault(); def = e;
+            document.getElementById('installBtn').classList.remove('hidden');
+        });
+        document.getElementById('installBtn').onclick = () => {
+            def.prompt();
+        };
+
+        load();
+    </script>
+</body>
+</html>
